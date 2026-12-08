@@ -92,7 +92,9 @@ export default function ScanScreen({ navigation }) {
         <View style={styles.headerText}>
           <Text style={styles.title}>Pindai barcode</Text>
           <Text style={styles.subtitle}>
-            Untuk {activeChild.name}, {activeChild.age} tahun
+            {activeChild
+              ? `Untuk ${activeChild.name}, ${activeChild.age} tahun`
+              : 'Tambahkan profil anak terlebih dahulu'}
           </Text>
         </View>
 

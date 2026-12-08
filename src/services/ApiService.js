@@ -248,3 +248,5 @@ export function filterArticlesByCategory(articles, category) {
 export function __clearPartnerCache() {
   partnerCache.clear();
 }
+
+export * from './IntegrationService';
