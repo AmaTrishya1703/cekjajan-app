@@ -52,7 +52,17 @@ export async function request(path, { method = 'GET', body, token, query } = {})
       res.status === 429
         ? 'Terlalu sering mencoba. Tunggu sebentar lalu coba lagi.'
         : 'Terjadi kesalahan pada server.';
-    throw new ApiError(res.status, data?.error?.code ?? 'http_error', data?.error?.message ?? fallback);
+
+    console.error('[API ERROR]', {
+      status: res.status,
+      data,
+    });
+
+    throw new ApiError(
+      res.status,
+      data?.error?.code ?? 'http_error',
+      data?.error?.message ?? fallback
+    );
   }
 
   return data;

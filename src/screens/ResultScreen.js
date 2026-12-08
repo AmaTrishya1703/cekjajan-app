@@ -81,8 +81,11 @@ export default function ResultScreen({ navigation, route }) {
   });
 
   const handleLog = async () => {
+    if (saving) return;
+
     setSaving(true);
     setError(null);
+
     try {
       await logConsumption(assessment, request);
       navigation.navigate('Tabs', { screen: 'Beranda' });
@@ -117,7 +120,10 @@ export default function ResultScreen({ navigation, route }) {
       <View style={styles.titleBlock}>
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.caption}>
-          {portionText} · dinilai untuk {activeChild.name}, {activeChild.age} tahun
+          {portionText}
+          {activeChild
+            ? ` · dinilai untuk ${activeChild.name}, ${activeChild.age} tahun`
+            : ''}
         </Text>
       </View>
 
@@ -135,7 +141,11 @@ export default function ResultScreen({ navigation, route }) {
       <View style={styles.block}>
         <NutritionLevel
           title={readOnly ? 'Isi yang dikonsumsi' : 'Isi yang akan dikonsumsi'}
-          subtitle={`Dibandingkan batas harian ${activeChild.name} (perkiraan).`}
+          subtitle={
+            activeChild
+              ? `Dibandingkan batas harian ${activeChild.name} (perkiraan).`
+              : 'Batas harian belum tersedia.'
+          }
           items={items}
         />
       </View>

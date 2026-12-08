@@ -28,11 +28,16 @@ export default function HomeScreen({ navigation }) {
     }, [refreshIfStale]),
   );
 
-  const items = NUTRIENTS.map((n) => ({
-    label: n.label,
-    valueText: quota ? formatRange(n, quota.terpakai[n.key], quota.batas[n.key]) : '...',
-    progress: quota ? quota.terpakai[n.key] / quota.batas[n.key] : 0,
-  }));
+  const items = NUTRIENTS.map((n) => {
+    const used = quota?.terpakai?.[n.key] ?? 0;
+    const limit = quota?.batas?.[n.key] ?? 0;
+
+    return {
+      label: n.label,
+      valueText: quota ? formatRange(n, used, limit) : '...',
+      progress: limit > 0 ? used / limit : 0,
+    };
+  });
 
   const recent = history.slice(0, 3);
 

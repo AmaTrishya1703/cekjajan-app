@@ -4,7 +4,7 @@ import { colors } from '../theme/colors';
 // seperti di desain: garam_g = natrium_mg x 2,5 / 1000, jadi natrium_mg = garam_g x 400.
 export const NUTRIENTS = [
   { key: 'gula_g', label: 'Gula', short: 'Gula', warn: 'Gula', unit: 'g', factor: 1 },
-  { key: 'garam_g', label: 'Garam (natrium)', short: 'Natrium', warn: 'Garam', unit: 'mg', factor: 400 },
+  { key: 'garam_g', label: 'Natrium (Garam)', short: 'Natrium', warn: 'Garam', unit: 'mg', factor: 400},
   { key: 'lemak_g', label: 'Lemak', short: 'Lemak', warn: 'Lemak', unit: 'g', factor: 1 },
 ];
 

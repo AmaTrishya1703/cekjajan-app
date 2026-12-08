@@ -25,7 +25,7 @@ export default function AddChildScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  const backToManage = () => navigation.navigate('KelolaAnak');
+  const backToManage = () => navigation.goBack();
 
   const handleSave = async () => {
     const next = {};
@@ -37,8 +37,11 @@ export default function AddChildScreen({ navigation }) {
     setLoading(true);
     try {
       await addChild(name.trim(), age);
-      if (isFirstChild) navigation.navigate('Tabs');
-      else backToManage();
+      if (isFirstChild) {
+        navigation.replace('Tabs');
+      } else {
+        navigation.goBack();
+      }
     } catch (e) {
       setErrors({ form: e.message });
       setLoading(false);

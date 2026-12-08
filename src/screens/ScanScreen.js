@@ -43,25 +43,46 @@ export default function ScanScreen({ navigation }) {
 
   const handleScanned = async ({ data }) => {
     if (lockRef.current) return;
+
+    if (!activeChild) {
+      setStatus('Pilih profil anak terlebih dahulu.');
+      return;
+    }
+
     lockRef.current = true;
 
     const barcode = String(data).trim();
     setStatus('loading');
+
     try {
-      const assessment = await assess({ barcode, jumlah_sajian: 1 });
+      const assessment = await assess({
+        barcode,
+        jumlah_sajian: 1,
+      });
+
       const produk = assessment.produk;
+
+      if (!produk?.nama || !produk?.nutrisi) {
+        throw new Error('Data produk tidak lengkap dari server.');
+      }
+
       setStatus(null);
+
       navigation.navigate('Hasil', {
         assessment,
-        request: { nama: produk.nama, nutrisi: produk.nutrisi, jumlah_sajian: 1 },
+        request: {
+          nama: produk.nama,
+          nutrisi: produk.nutrisi,
+          jumlah_sajian: 1,
+        },
       });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         setStatus(null);
         navigation.navigate('ProdukTidakDitemukan', { barcode });
       } else {
-        // Gagal sementara (jaringan, batas permintaan): tampilkan pesan lalu izinkan memindai lagi.
-        setStatus(e.message);
+        setStatus(e.message || 'Terjadi kesalahan saat memindai produk.');
+
         setTimeout(() => {
           lockRef.current = false;
           setStatus(null);
@@ -92,7 +113,9 @@ export default function ScanScreen({ navigation }) {
         <View style={styles.headerText}>
           <Text style={styles.title}>Pindai barcode</Text>
           <Text style={styles.subtitle}>
-            Untuk {activeChild.name}, {activeChild.age} tahun
+            {activeChild
+              ? `Untuk ${activeChild.name}, ${activeChild.age} tahun`
+              : 'Memuat profil anak...'}
           </Text>
         </View>
 

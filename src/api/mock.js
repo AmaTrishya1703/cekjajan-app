@@ -6,8 +6,35 @@ const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 // Batas harian contoh (garam_g = natrium_mg x 2,5 / 1000, jadi 3 g = 1.200 mg natrium).
 const limitsFor = (age) => {
-  const f = age <= 6 ? 0.8 : age <= 9 ? 1 : 1.2;
-  return { gula_g: Math.round(25 * f), garam_g: Math.round(3 * f * 10) / 10, lemak_g: Math.round(45 * f) };
+  if (age >= 4 && age <= 6) {
+    return {
+      gula_g: 35,
+      garam_g: 2.25,
+      lemak_g: 50,
+    };
+  }
+
+  if (age >= 7 && age <= 9) {
+    return {
+      gula_g: 41,
+      garam_g: 2.5,
+      lemak_g: 55,
+    };
+  }
+
+  if (age >= 10 && age <= 12) {
+    return {
+      gula_g: 47.5,
+      garam_g: 3.25,
+      lemak_g: 65,
+    };
+  }
+
+  throw new ApiError(
+    400,
+    'bad_request',
+    'Usia anak harus antara 4 sampai 12 tahun.'
+  );
 };
 
 const LABEL = { A: 'Sangat baik', B: 'Baik', C: 'Hati-hati', D: 'Batasi' };
@@ -27,16 +54,74 @@ const catalog = {
 };
 const barcodes = { '8999999000011': 'p1', '8999999000028': 'p2', '8999999000035': 'p3' };
 
-const ggl = (n, servings) => ({
-  gula_g: n.gula_g * servings,
-  garam_g: (n.natrium_mg * servings) / 400,
-  lemak_g: n.lemak_g * servings,
+const ggl = (n, servings = 1) => ({
+  gula_g: Number((n.gula_g * servings).toFixed(4)),
+  garam_g: Number(
+    ((n.natrium_mg * servings) / 400).toFixed(4)
+  ),
+  lemak_g: Number((n.lemak_g * servings).toFixed(4)),
 });
 
-const levelFor = (n, limits) => {
-  const g = ggl(n, 1);
-  const r = Math.max(g.gula_g / limits.gula_g, g.garam_g / limits.garam_g, g.lemak_g / limits.lemak_g);
-  return r < 0.15 ? 'A' : r < 0.3 ? 'B' : r < 0.5 ? 'C' : 'D';
+const LEVELS = ['A', 'B', 'C', 'D'];
+
+const PENANDA = {
+  A: {
+    level: 'A',
+    skala: 1,
+    ikon: 'sangat_baik',
+    label: 'Sangat baik',
+    warna: 'hijau_tua',
+  },
+  B: {
+    level: 'B',
+    skala: 2,
+    ikon: 'baik',
+    label: 'Baik',
+    warna: 'hijau_muda',
+  },
+  C: {
+    level: 'C',
+    skala: 3,
+    ikon: 'hati_hati',
+    label: 'Hati-hati',
+    warna: 'kuning',
+  },
+  D: {
+    level: 'D',
+    skala: 4,
+    ikon: 'batasi',
+    label: 'Batasi',
+    warna: 'merah',
+  },
+};
+
+const levelPerZat = (n) => {
+  const factor = 100 / n.takaran_saji;
+
+  const classify = (value, a, b, c) => {
+    if (value < a) return 'A';
+    if (value < b) return 'B';
+    if (value <= c) return 'C';
+    return 'D';
+  };
+
+  return {
+    gula: classify(n.gula_g * factor, 0.5, 6, 12.5),
+    garam: classify(n.natrium_mg * factor, 5, 120, 500),
+    lemak: classify(n.lemak_g * factor, 0.5, 3, 17),
+  };
+};
+
+const levelFor = (n) => {
+  const perZat = levelPerZat(n);
+
+  return Object.values(perZat).reduce(
+    (worst, current) =>
+      LEVELS.indexOf(current) > LEVELS.indexOf(worst)
+        ? current
+        : worst,
+    'A'
+  );
 };
 
 const state = { kids: [], consumptions: [], seq: 100 };
@@ -67,29 +152,78 @@ const wibDay = (iso) => new Date(Date.parse(iso) + 7 * 3600 * 1000).toISOString(
 
 const toItem = (c) => {
   const p = catalog[c.product_id];
+
+  if (!p) return c;
+
   return {
     ...c,
     ggl: ggl(p.nutrisi, c.jumlah_sajian),
-    produk: { id: p.id, nama: p.nama, nutrisi: p.nutrisi },
-    nutri_level: p.level,
+    produk: {
+      id: p.id,
+      nama: p.nama,
+      nutrisi: p.nutrisi,
+    },
+    nutri_level: levelFor(p.nutrisi),
   };
 };
 
 const assessmentFor = (n, servings, child, produk) => {
   const limits = limitsFor(child.age);
-  const level = levelFor(n, limits);
+
+  const perZat = levelPerZat(n);
+  const level = levelFor(n);
+
   const one = ggl(n, 1);
+
+  const worstLabel = LABEL[level];
+
+  const kata = {
+    A: 'sangat rendah',
+    B: 'rendah',
+    C: 'sedang',
+    D: 'tinggi',
+  };
+
+  const ringkasan =
+  `Gula ${kata[perZat.gula]}, ` +
+  `garam ${kata[perZat.garam]}, ` +
+  `lemak ${kata[perZat.lemak]}. ${SARAN[level]}`;
+
   return {
+    sumber_data: produk ? 'katalog' : 'input_langsung',
+
     produk,
+
     nutri_level: level,
-    penanda: { level, label: LABEL[level] },
-    ringkasan: `Perkiraan untuk ${child.name}. ${SARAN[level]}`,
-    ggl_per_sajian: one,
-    dampak_jatah_harian: {
-      gula_g: (one.gula_g * servings / limits.gula_g) * 100,
-      garam_g: (one.garam_g * servings / limits.garam_g) * 100,
-      lemak_g: (one.lemak_g * servings / limits.lemak_g) * 100,
+
+    penanda: PENANDA[level],
+
+    penanda_zat: {
+      gula: PENANDA[perZat.gula],
+      garam: PENANDA[perZat.garam],
+      lemak: PENANDA[perZat.lemak],
     },
+
+    ringkasan,
+
+    ggl_per_sajian: one,
+
+    dampak_jatah_harian: {
+      gula_g: Number(
+        ((one.gula_g * servings / limits.gula_g) * 100).toFixed(1)
+      ),
+      garam_g: Number(
+        ((one.garam_g * servings / limits.garam_g) * 100).toFixed(1)
+      ),
+      lemak_g: Number(
+        ((one.lemak_g * servings / limits.lemak_g) * 100).toFixed(1)
+      ),
+    },
+
+    disclaimer:
+      'Hasil berupa perkiraan, bukan diagnosis atau pengganti saran tenaga kesehatan.',
+
+    dinilai_pada: new Date().toISOString(),
   };
 };
 
@@ -143,14 +277,57 @@ export const apiCreateProduct = async (token, product) => {
 
 export const apiAssess = async (token, body) => {
   await wait(400);
-  const child = state.kids.find((k) => k.id === body.child_id);
-  if (body.barcode) {
-    const p = catalog[barcodes[body.barcode]];
-    if (!p) throw new ApiError(404, 'not_found', 'Produk dengan barcode ini tidak ditemukan.');
-    const a = assessmentFor(p.nutrisi, body.jumlah_sajian, child, { id: p.id, nama: p.nama, nutrisi: p.nutrisi });
-    return { ...a, nutri_level: p.level, penanda: { level: p.level, label: LABEL[p.level] } };
+
+  const child = state.kids.find(
+    (k) => k.id === body.child_id
+  );
+
+  if (!child) {
+    throw new ApiError(
+      404,
+      'not_found',
+      'Profil anak tidak ditemukan.'
+    );
   }
-  return assessmentFor(body.nutrisi, body.jumlah_sajian, child, null);
+
+  if (body.barcode) {
+    const productId = barcodes[body.barcode];
+    const p = catalog[productId];
+
+    if (!p) {
+      throw new ApiError(
+        404,
+        'not_found',
+        'Produk dengan barcode ini tidak ditemukan.'
+      );
+    }
+
+    return assessmentFor(
+      p.nutrisi,
+      body.jumlah_sajian ?? 1,
+      child,
+      {
+        id: p.id,
+        nama: p.nama,
+        nutrisi: p.nutrisi,
+      }
+    );
+  }
+
+  if (body.nutrisi) {
+    return assessmentFor(
+      body.nutrisi,
+      body.jumlah_sajian ?? 1,
+      child,
+      null
+    );
+  }
+
+  throw new ApiError(
+    400,
+    'bad_request',
+    'Barcode atau nutrisi harus diisi.'
+  );
 };
 
 export const apiCreateConsumption = async (token, childId, productId, servings) => {

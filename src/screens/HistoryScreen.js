@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   View,
@@ -27,6 +27,36 @@ const matchesFilter = (entry, filter) => {
   return true;
 };
 
+const localDateKey = (timestamp) => {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const createGroupedEntry = (entries) => {
+  const latest = entries[0];
+
+  const totalGgl = entries.reduce(
+    (total, entry) => ({
+      gula_g: total.gula_g + (Number(entry.ggl?.gula_g) || 0),
+      garam_g: total.garam_g + (Number(entry.ggl?.garam_g) || 0),
+      lemak_g: total.lemak_g + (Number(entry.ggl?.lemak_g) || 0),
+    }),
+    { gula_g: 0, garam_g: 0, lemak_g: 0 },
+  );
+
+  return {
+    ...latest,
+    servings: entries.reduce(
+      (total, entry) => total + (Number(entry.servings) || 0),
+      0,
+    ),
+    ggl: totalGgl,
+  };
+};
+
 export default function HistoryScreen({ navigation }) {
   const { activeChild, quota, history, entryInfo, refreshIfStale } = useApp();
   const [filter, setFilter] = useState('all');
@@ -37,28 +67,91 @@ export default function HistoryScreen({ navigation }) {
     }, [refreshIfStale]),
   );
 
-  // history sudah urut terbaru -> kelompokkan per hari berurutan.
-  const groups = [];
-  history
-    .filter((entry) => matchesFilter(entry, filter))
-    .forEach((entry) => {
-      const label = dayLabel(entry.at);
-      const last = groups[groups.length - 1];
-      if (last && last.label === label) last.items.push(entry);
-      else groups.push({ label, items: [entry] });
-    });
+  const groups = useMemo(() => {
+    const days = [];
 
-  const subtitleFor = (entry) => {
-    const n = quota ? topNutrient(entry.ggl, quota.batas) : NUTRIENTS[0];
-    const x = entry.servings !== 1 ? ` · ${entry.servings} sajian` : '';
-    return `${formatTime(entry.at)} · ${n.short} ${formatAmount(n, entry.ggl[n.key])}${x}`;
+    history
+      .filter((entry) => matchesFilter(entry, filter))
+      .forEach((entry) => {
+        const key = localDateKey(entry.at);
+        let day = days.find((item) => item.key === key);
+
+        if (!day) {
+          day = {
+            key,
+            label: dayLabel(entry.at),
+            items: [],
+          };
+          days.push(day);
+        }
+
+        // Produk tanpa productId tidak digabung agar data berbeda
+        // tidak keliru dianggap sebagai produk yang sama.
+        const info = entryInfo(entry);
+
+        const normalizedName = info.name
+          ?.trim()
+          .replace(/\s+/g, ' ')
+          .toLowerCase();
+
+        const existing =
+          normalizedName && normalizedName !== 'jajanan'
+            ? day.items.find(
+                (item) => item.normalizedName === normalizedName,
+              )
+            : null;
+
+        if (existing) {
+          existing.entries.push(entry);
+        } else {
+          day.items.push({
+            productId: entry.productId,
+            normalizedName:
+              normalizedName && normalizedName !== 'jajanan'
+                ? normalizedName
+                : null,
+            entries: [entry],
+          });
+        }
+      });
+
+    return days.map((day) => ({
+      ...day,
+      items: day.items.map((item) => ({
+        ...item,
+        groupedEntry: createGroupedEntry(item.entries),
+      })),
+    }));
+  }, [history, filter]);
+
+  const subtitleFor = (item) => {
+    const entry = item.groupedEntry;
+    const n = quota?.batas
+      ? topNutrient(entry.ggl, quota.batas)
+      : NUTRIENTS[0];
+
+    const times = item.entries
+      .map((e) => formatTime(e.at))
+      .join(', ');
+
+    const count = item.entries.length > 1
+      ? ` · x${item.entries.length}`
+      : '';
+
+    const servings = entry.servings !== 1
+      ? ` · ${entry.servings} sajian`
+      : '';
+
+    return `${times} · ${n.short} ${formatAmount(n, entry.ggl[n.key])}${count}${servings}`;
   };
 
   return (
     <ScreenContainer scroll edges={['top']}>
       <Text style={styles.title}>Riwayat</Text>
       <Text style={styles.subtitle}>
-        Jajanan yang pernah dipindai untuk {activeChild.name}.
+        {activeChild
+          ? `Jajanan yang pernah dipindai untuk ${activeChild.name}.`
+          : 'Pilih profil anak untuk melihat riwayat.'}
       </Text>
 
       <View style={styles.chips}>
@@ -76,19 +169,24 @@ export default function HistoryScreen({ navigation }) {
         <Text style={styles.empty}>Belum ada jajanan yang dipindai.</Text>
       ) : (
         groups.map((group) => (
-          <View key={group.label} style={styles.group}>
+          <View key={group.key} style={styles.group}>
             <Text style={styles.groupLabel}>{group.label}</Text>
 
             <View style={styles.list}>
-              {group.items.map((entry) => {
-                const info = entryInfo(entry);
+              {group.items.map((item) => {
+                const info = entryInfo(item.groupedEntry);
+
                 return (
                   <ProductCard
-                    key={entry.id}
+                    key={`${group.key}-${item.entries[0].id}`}
                     name={info.name}
                     level={info.level}
-                    subtitle={subtitleFor(entry)}
-                    onPress={() => navigation.navigate('Hasil', { entry })}
+                    subtitle={subtitleFor(item)}
+                    onPress={() =>
+                      navigation.navigate('Hasil', {
+                        entry: item.groupedEntry,
+                      })
+                    }
                   />
                 );
               })}

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
+  Pressable,
 } from 'react-native';
 import Text from '../components/AppText';
 
@@ -31,7 +32,7 @@ const parseNumber = (value) => {
 };
 
 export default function ManualInputScreen({ navigation, route }) {
-  const { assess } = useApp();
+  const { assess, productNames  } = useApp();
   const barcode = route.params?.barcode;
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
@@ -44,8 +45,23 @@ export default function ManualInputScreen({ navigation, route }) {
     servings: '1',
   });
   const [errors, setErrors] = useState({});
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const suggestions = useMemo(() => {
+    const query = form.name.trim().toLowerCase();
+
+    return productNames
+      .filter((name) =>
+        name.toLowerCase().includes(query)
+      )
+      .slice(0, 5);
+  }, [productNames, form.name]);
 
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+  const selectSuggestion = (name) => {
+    setForm((f) => ({ ...f, name }));
+    setShowSuggestions(false);
+  };
 
   const handleSubmit = async () => {
     const next = {};
@@ -96,12 +112,35 @@ export default function ManualInputScreen({ navigation, route }) {
       </Text>
 
       <View style={styles.form}>
-        <CustomInput
-          label="Nama produk (opsional)"
-          value={form.name}
-          onChangeText={set('name')}
-          placeholder="Teh Manis Kemasan Contoh"
-        />
+        <View style={styles.nameInputContainer}>
+          <CustomInput
+            label="Nama produk (opsional)"
+            value={form.name}
+            onChangeText={(value) => {
+              set('name')(value);
+              setShowSuggestions(true);
+            }}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => {
+              // Dropdown ditutup melalui pemilihan saran atau interaksi lain.
+            }}
+            placeholder="Teh Manis Kemasan Contoh"
+          />
+
+          {showSuggestions && suggestions.length > 0 && (
+            <View style={styles.suggestions}>
+              {suggestions.map((name) => (
+                <Pressable
+                  key={name}
+                  style={styles.suggestionItem}
+                  onPress={() => selectSuggestion(name)}
+                >
+                  <Text style={styles.suggestionText}>{name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
 
         <View style={styles.row}>
           <View style={styles.col}>
@@ -215,5 +254,31 @@ const styles = StyleSheet.create({
   formError: {
     fontSize: typography.caption,
     color: colors.levelD,
+  },
+
+  nameInputContainer: {
+    position: 'relative',
+    zIndex: 10,
+  },
+
+  suggestions: {
+    marginTop: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+
+  suggestionItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+
+  suggestionText: {
+    fontSize: typography.body,
+    color: colors.text,
   },
 });
