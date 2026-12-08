@@ -13,7 +13,9 @@
       "package": "com.cekjajan.app",
       "versionCode": 1,
       "permissions": [
-        "CAMERA"
+        "CAMERA",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -34,6 +36,12 @@
           "cameraPermission": "CekJajan memakai kamera untuk memindai barcode jajanan."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "904b4154-f59e-458d-bc0b-6fd7320a1749"
+      }
+    },
+    "owner": "tsabitakhoir"
   }
 }
