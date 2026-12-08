@@ -1,6 +1,8 @@
 import {
   CEKJAJAN_BASE_URL,
   JEJAKTUMBUH_BASE_URL,
+  AIKO_BASE_URL,
+  AIKO_API_KEY,
   REQUEST_TIMEOUT_MS,
   CACHE_TTL_MS,
 } from '../config';
@@ -185,10 +187,11 @@ function toMeta(payload) {
   return totalItems === undefined ? null : { page, perPage, totalItems, totalPages };
 }
 
-async function partnerGet(baseUrl, path, query, mapItem = (x) => x) {
+// headers (opsional): dikirim ke API kelompok lain, mis. X-API-Key untuk LiterasiGizi.
+async function partnerGet(baseUrl, path, query, mapItem = (x) => x, headers) {
   const key = `${baseUrl}${path}?${JSON.stringify(query || {})}`;
   try {
-    const raw = await request(baseUrl, path, { query });
+    const raw = await request(baseUrl, path, { query, headers });
     const data = toList(raw).map(mapItem);
     const meta = toMeta(raw);
     const savedAt = Date.now();
@@ -239,6 +242,32 @@ export const JejakTumbuhApi = {
   getFacilities: (query) => partnerGet(JEJAKTUMBUH_BASE_URL, '/facilities', query),
 };
 
+// Kelompok aiko (LiterasiGizi): topik dan kuis gizi. Semua endpoint /open/* butuh header X-API-Key.
+const aikoHeaders = () => (AIKO_API_KEY ? { 'X-API-Key': AIKO_API_KEY } : {});
+
+export const AikoApi = {
+  getTopics: () => partnerGet(AIKO_BASE_URL, '/open/topics', undefined, undefined, aikoHeaders()),
+
+  // Item soal: { id, text, options: [..], difficulty, topic, image_url }. Kunci jawaban tidak dikirim.
+  getQuizzes: ({ grade = 3, limit = 5 } = {}) =>
+    partnerGet(AIKO_BASE_URL, '/open/quizzes', { grade, limit }, undefined, aikoHeaders()),
+
+  // Periksa jawaban satu soal. chosenIndex = urutan pilihan di array options, angka mulai dari 0.
+  // Respons: { isCorrect, correctIndex, explanation }. Tidak di-cache (selalu ke server).
+  checkQuizAnswer: async ({ questionId, chosenIndex }) => {
+    try {
+      const data = await request(AIKO_BASE_URL, '/open/quizzes/check', {
+        method: 'POST',
+        headers: aikoHeaders(),
+        body: { questionId, chosenIndex },
+      });
+      return { ok: true, data, error: null };
+    } catch (error) {
+      return { ok: false, data: null, error };
+    }
+  },
+};
+
 // Penyaring di sisi aplikasi (cache tetap utuh): mis. kategori 'gizi' untuk layar hasil penilaian.
 export function filterArticlesByCategory(articles, category) {
   return category ? articles.filter((a) => a.category === category) : articles;
@@ -248,5 +277,3 @@ export function filterArticlesByCategory(articles, category) {
 export function __clearPartnerCache() {
   partnerCache.clear();
 }
-
-export * from './IntegrationService';

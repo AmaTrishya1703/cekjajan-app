@@ -1,9 +1,16 @@
+// src/components/RelatedContent.js
+// Konten terkait di layar hasil penilaian, dari API kelompok lain:
+//   - JejakTumbuh : artikel gizi + fasilitas kesehatan anak
+//   - LiterasiGizi (aiko) : ketersediaan kuis
+// Tiap bagian gagal sendiri-sendiri. Kalau satu API mati, bagian lain tetap tampil.
+
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './AppText';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
-import { loadRelatedContent, pickGiziArticles } from '../services/ApiService';
+import { JejakTumbuhApi, AikoApi, filterArticlesByCategory } from '../services/ApiService';
+import QuizSection from './QuizSection';
 
 const TYPE_LABEL = {
   puskesmas: 'Puskesmas',
@@ -45,11 +52,17 @@ export default function RelatedContent() {
   useEffect(() => {
     let cancelled = false;
 
-    loadRelatedContent().then((res) => {
+    // Tiap panggilan tidak pernah melempar error (selalu { ok, data, error }),
+    // jadi satu layanan mati tidak menggagalkan dua lainnya.
+    Promise.all([
+      JejakTumbuhApi.getArticles(),
+      JejakTumbuhApi.getFacilities(),
+      AikoApi.getTopics(),
+    ]).then(([articlesRes, facilitiesRes, topicsRes]) => {
       if (cancelled) return;
-      setArticles(fromResult(res.articles));
-      setFacilities(fromResult(res.facilities));
-      setQuiz({ status: res.topics.ok ? 'ok' : 'error' });
+      setArticles(fromResult(articlesRes));
+      setFacilities(fromResult(facilitiesRes));
+      setQuiz({ status: topicsRes.ok ? 'ok' : 'error' });
     });
 
     return () => {
@@ -57,7 +70,7 @@ export default function RelatedContent() {
     };
   }, []);
 
-  const giziArticles = pickGiziArticles(articles.data, 3);
+  const giziArticles = filterArticlesByCategory(articles.data, 'gizi').slice(0, 3);
   const facilityList = showAllFacilities ? facilities.data : facilities.data.slice(0, 3);
 
   return (
@@ -104,13 +117,7 @@ export default function RelatedContent() {
       </Section>
 
       <Section title="Belajar gizi lewat kuis" source="Sumber: LiterasiGizi">
-        {quiz.status === 'loading' && <Text style={styles.muted}>Memeriksa kuis...</Text>}
-        {quiz.status === 'ok' && (
-          <Text style={styles.cardText}>Kuis gizi dari LiterasiGizi tersedia.</Text>
-        )}
-        {quiz.status === 'error' && (
-          <Text style={styles.muted}>Kuis gizi belum tersedia saat ini. Coba lagi nanti.</Text>
-        )}
+        <QuizSection status={quiz.status} />
       </Section>
     </View>
   );
