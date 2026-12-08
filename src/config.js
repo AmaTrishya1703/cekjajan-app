@@ -14,3 +14,9 @@ export const HISTORY_DAYS = 14;
 
 // true = data contoh di dalam aplikasi (tanpa backend), untuk screenshot/demo.
 export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === 'true';
+
+// Dipakai ApiService.js (ditambahkan saat integrasi API kelompok lain).
+export const CEKJAJAN_BASE_URL = API_BASE_URL;
+export const JEJAKTUMBUH_BASE_URL =
+  process.env.EXPO_PUBLIC_JEJAKTUMBUH_URL || 'https://jejaktumbuh.stei.fun/api';
+export const CACHE_TTL_MS = 10 * 60 * 1000; // 10 menit
