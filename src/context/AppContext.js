@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from '../api/client';
 import * as api from '../api/cekjajan';
 import { HISTORY_DAYS } from '../config';
@@ -38,6 +38,76 @@ export function AppProvider({ children }) {
   const [quota, setQuota] = useState(null);
   const [history, setHistory] = useState([]);
   const [productCache, setProductCache] = useState({}); // product_id -> { name, level }
+  const [productNames, setProductNames] = useState([]);
+  const productNamesRef = useRef([]);
+
+  const productNameStorageKey = session?.user?.email
+    ? `@cekjajan/product-names/${session.user.email.toLowerCase()}`
+    : null;
+
+  // Muat riwayat nama produk sesuai akun yang sedang login.
+  useEffect(() => {
+    let cancelled = false;
+
+    productNamesRef.current = [];
+    setProductNames([]);
+
+    if (!productNameStorageKey) return;
+
+    const loadProductNames = async () => {
+      try {
+        const stored = await AsyncStorage.getItem(productNameStorageKey);
+        const names = stored ? JSON.parse(stored) : [];
+
+        if (!cancelled && Array.isArray(names)) {
+          productNamesRef.current = names;
+          setProductNames(names);
+        }
+      } catch (e) {
+        console.warn('Gagal memuat riwayat nama produk:', e);
+      }
+    };
+
+    loadProductNames();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productNameStorageKey]);
+  // Simpan nama produk setelah konsumsi berhasil dicatat.
+  const rememberProductName = useCallback(
+    async (name) => {
+      const cleanName = name?.trim();
+
+      if (
+        !cleanName ||
+        cleanName.toLowerCase() === 'produk tanpa nama' ||
+        !productNameStorageKey
+      ) {
+        return;
+      }
+
+      const updatedNames = [
+        cleanName,
+        ...productNamesRef.current.filter(
+          (item) => item.toLowerCase() !== cleanName.toLowerCase(),
+        ),
+      ].slice(0, 20);
+
+      productNamesRef.current = updatedNames;
+      setProductNames(updatedNames);
+
+      try {
+        await AsyncStorage.setItem(
+          productNameStorageKey,
+          JSON.stringify(updatedNames),
+        );
+      } catch (e) {
+        console.warn('Gagal menyimpan riwayat nama produk:', e);
+      }
+    },
+    [productNameStorageKey],
+  );
   const lastRefresh = useRef(0);
 
   const token = session?.token ?? null;
@@ -160,10 +230,13 @@ export function AppProvider({ children }) {
           ...prev,
           [product.id]: { name: product.nama, level: assessment.nutri_level },
         }));
+        await rememberProductName(
+          request.nama?.trim() || product.nama,
+        );
       });
       await refresh();
     },
-    [guard, activeChild, refresh],
+    [guard, activeChild, refresh, rememberProductName],
   );
 
   // Nama dan level sebuah entri riwayat.
@@ -183,6 +256,7 @@ export function AppProvider({ children }) {
       setActiveChildId,
       quota,
       history,
+      productNames,
       login,
       register,
       logout,
@@ -199,6 +273,7 @@ export function AppProvider({ children }) {
       activeChild,
       quota,
       history,
+      productNames,
       login,
       register,
       logout,

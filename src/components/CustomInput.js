@@ -17,6 +17,8 @@ export default function CustomInput({
   secureTextEntry = false,
   keyboardType = 'default',
   helperText,
+  onFocus,
+  onBlur,
   style,
 }) {
   return (
@@ -30,6 +32,8 @@ export default function CustomInput({
         ]}
         value={value}
         onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={colors.textSecondary}
         secureTextEntry={secureTextEntry}
