@@ -11,6 +11,7 @@ import LevelBadge from '../components/LevelBadge';
 import NutritionLevel from '../components/NutritionLevel';
 import WarningCard from '../components/WarningCard';
 import Button from '../components/Button';
+import RelatedContent from '../components/RelatedContent';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { useApp } from '../context/AppContext';
@@ -36,6 +37,8 @@ const servingText = (nutrisi, servings) => {
 export default function ResultScreen({ navigation, route }) {
   const { assessment, request, entry } = route.params;
   const { activeChild, quota, logConsumption, entryInfo } = useApp();
+  const childName = activeChild?.name ?? 'anak';
+  const childLabel = activeChild ? `${activeChild.name}, ${activeChild.age} tahun` : 'anak';
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -117,7 +120,7 @@ export default function ResultScreen({ navigation, route }) {
       <View style={styles.titleBlock}>
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.caption}>
-          {portionText} · dinilai untuk {activeChild.name}, {activeChild.age} tahun
+          {portionText} · dinilai untuk {childLabel}
         </Text>
       </View>
 
@@ -135,7 +138,7 @@ export default function ResultScreen({ navigation, route }) {
       <View style={styles.block}>
         <NutritionLevel
           title={readOnly ? 'Isi yang dikonsumsi' : 'Isi yang akan dikonsumsi'}
-          subtitle={`Dibandingkan batas harian ${activeChild.name} (perkiraan).`}
+          subtitle={`Dibandingkan batas harian ${childName} (perkiraan).`}
           items={items}
         />
       </View>
@@ -144,12 +147,13 @@ export default function ResultScreen({ navigation, route }) {
         <View style={styles.block}>
           <WarningCard
             title={`${exceeded.warn} hari ini akan melewati batas`}
-            description={`Jika dikonsumsi, total ${exceeded.warn.toLowerCase()} ${activeChild.name} jadi ${formatNumber(
+            description={`Jika dikonsumsi, total ${exceeded.warn.toLowerCase()} ${childName} jadi ${formatNumber(
               toDisplay(exceeded, quota.terpakai[exceeded.key] + totals[exceeded.key]),
             )} ${exceeded.unit} dari batas ${formatNumber(toDisplay(exceeded, quota.batas[exceeded.key]))} ${exceeded.unit}.`}
           />
         </View>
       )}
+      <RelatedContent />
     </ScreenContainer>
   );
 }

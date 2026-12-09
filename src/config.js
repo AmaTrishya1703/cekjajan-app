@@ -14,3 +14,15 @@ export const HISTORY_DAYS = 14;
 
 // true = data contoh di dalam aplikasi (tanpa backend), untuk screenshot/demo.
 export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === 'true';
+
+// Dipakai ApiService.js (ditambahkan saat integrasi API kelompok lain).
+export const CEKJAJAN_BASE_URL = API_BASE_URL;
+export const JEJAKTUMBUH_BASE_URL =
+  process.env.EXPO_PUBLIC_JEJAKTUMBUH_URL || 'https://jejaktumbuh.stei.fun/api';
+export const CACHE_TTL_MS = 10 * 60 * 1000; // 10 menit
+
+// LiterasiGizi (kelompok aiko). API key dikirim lewat header X-API-Key.
+// Jangan menulis key di kode: isi lewat .env (EXPO_PUBLIC_AIKO_API_KEY), jangan di-commit.
+export const AIKO_BASE_URL =
+  process.env.EXPO_PUBLIC_AIKO_URL || 'https://aiko.stei.site/api';
+export const AIKO_API_KEY = process.env.EXPO_PUBLIC_AIKO_API_KEY;

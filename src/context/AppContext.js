@@ -27,6 +27,7 @@ const toEntry = (c) => ({
   at: Date.parse(c.waktu_konsumsi),
   ggl: c.ggl,
   produk: c.produk ?? null, // ada bila backend sudah memuat patch "konsumsi + produk"
+  productName: c.product_name ?? null, // dari backend: nama produk, tetap ada setelah logout
   level: c.nutri_level ?? null,
 });
 
@@ -168,7 +169,7 @@ export function AppProvider({ children }) {
   // Nama dan level sebuah entri riwayat.
   const entryInfo = useCallback(
     (entry) => ({
-      name: entry.produk?.nama ?? productCache[entry.productId]?.name ?? 'Jajanan',
+      name: entry.produk?.nama ?? entry.productName ?? productCache[entry.productId]?.name ?? 'Jajanan',
       level: entry.level ?? productCache[entry.productId]?.level ?? null,
     }),
     [productCache],

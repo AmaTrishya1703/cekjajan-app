@@ -58,7 +58,7 @@ export default function HistoryScreen({ navigation }) {
     <ScreenContainer scroll edges={['top']}>
       <Text style={styles.title}>Riwayat</Text>
       <Text style={styles.subtitle}>
-        Jajanan yang pernah dipindai untuk {activeChild.name}.
+        Jajanan yang pernah dipindai untuk {activeChild?.name ?? 'anak'}.
       </Text>
 
       <View style={styles.chips}>
